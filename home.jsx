@@ -1,33 +1,75 @@
-import { Link } from 'react-router-dom';
-import { useAuth } from '../AuthContext';
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { getLetters } from "../services/letters";
+import StatusBadge from "../components/StatusBadge";
 
 export default function Home() {
-  const { user } = useAuth();
+  const [letters, setLetters] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    getLetters()
+      .then(setLetters)
+      .catch(() => setError("Could not load letters. Please try again."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const count = (s) => letters.filter((l) => l.status === s).length;
+  const pending = letters.filter((l) => l.status === "pending").slice(0, 5);
+
+  const cards = [
+    { label: "Pending", value: count("pending"), color: "border-yellow-400" },
+    { label: "Approved", value: count("approved"), color: "border-green-500" },
+    { label: "Rejected", value: count("rejected"), color: "border-red-500" },
+  ];
+
   return (
-    <>
-      <h1>Hello, {user.full_name.split(' ')[0]} 👋</h1>
-      {user.role === 'student' ? (
-        <>
-          <p className="muted">Submit an excuse letter, track its status, and get a QR-verified letter once it is approved.</p>
-          <div className="grid-3">
-            <Link className="card tile" to="/excuses/new"><h3>New Excuse Letter</h3><p>Tell us why you were absent.</p></Link>
-            <Link className="card tile" to="/excuses"><h3>My Excuses</h3><p>Pending, approved and rejected.</p></Link>
-            <Link className="card tile" to="/dashboard"><h3>Dashboard</h3><p>Your summary at a glance.</p></Link>
+    <div className="p-4 max-w-3xl mx-auto">
+      <h1 className="text-2xl font-bold mb-4">Home</h1>
+
+      {error && <p className="bg-red-50 text-red-700 rounded-lg p-3 mb-4">{error}</p>}
+
+      <div className="grid grid-cols-3 gap-3 mb-6">
+        {cards.map((c) => (
+          <div key={c.label} className={`bg-white rounded-xl shadow p-3 border-l-4 ${c.color}`}>
+            <p className="text-2xl font-bold">{loading ? "…" : c.value}</p>
+            <p className="text-sm text-gray-500">{c.label}</p>
           </div>
-          <div className="card steps">
-            <h3>How it works</h3>
-            <ol>
-              <li>Fill out the excuse letter form.</li>
-              <li>The admin reviews and approves or rejects it.</li>
-              <li>Approved letters get a QR code any teacher can scan to verify.</li>
-            </ol>
-          </div>
-        </>
+        ))}
+      </div>
+
+      <div className="flex items-center justify-between mb-2">
+        <h2 className="text-lg font-semibold">Pending letters</h2>
+        <Link to="/letters?status=pending" className="text-sm text-blue-600">
+          View all
+        </Link>
+      </div>
+
+      {loading ? (
+        <p className="text-gray-500">Loading...</p>
+      ) : pending.length === 0 ? (
+        <p className="text-gray-500">No pending letters.</p>
       ) : (
-        <div className="card">
-          <p>You are signed in as a guardian. Letters are verified by scanning the QR code printed on a student's approved excuse letter.</p>
-        </div>
+        <ul className="space-y-2">
+          {pending.map((l) => (
+            <li key={l.id}>
+              <Link
+                to={`/letters/${l.id}`}
+                className="flex items-center justify-between gap-2 bg-white rounded-xl shadow p-3 min-h-[56px]"
+              >
+                <div>
+                  <p className="font-medium">{l.student_name}</p>
+                  <p className="text-sm text-gray-500">
+                    {l.section} · {l.date_from}
+                  </p>
+                </div>
+                <StatusBadge status={l.status} />
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
-    </>
+    </div>
   );
 }
