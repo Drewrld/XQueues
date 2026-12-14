@@ -4,6 +4,7 @@ import { getLetters } from "../services/letters";
 import StatusBadge from "../components/StatusBadge";
 
 export default function Home() {
+  const user = JSON.parse(localStorage.getItem("user") || "null");
   const [letters, setLetters] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -20,20 +21,31 @@ export default function Home() {
 
   const cards = [
     { label: "Pending", value: count("pending"), color: "border-yellow-400" },
+    { label: "Guidance Approved", value: count("guidance_approved"), color: "border-blue-500" },
     { label: "Approved", value: count("approved"), color: "border-green-500" },
     { label: "Rejected", value: count("rejected"), color: "border-red-500" },
   ];
 
   return (
-    <div className="p-4 max-w-3xl mx-auto">
-      <h1 className="text-2xl font-bold mb-4">Home</h1>
+    <div className="home-dashboard p-4 max-w-3xl mx-auto">
+      <div className="home-heading">
+        <h1>Your excuse letters</h1>
+        {user?.role === "student" && (
+          <div className="home-actions">
+            <Link to="/excuse-form" className="home-create-button">
+              <span aria-hidden="true">+</span>
+              Create excuse form
+            </Link>
+          </div>
+        )}
+      </div>
 
       {error && <p className="bg-red-50 text-red-700 rounded-lg p-3 mb-4">{error}</p>}
 
-      <div className="grid grid-cols-3 gap-3 mb-6">
+      <div className="home-stats-grid mb-6">
         {cards.map((c) => (
           <div key={c.label} className={`bg-white rounded-xl shadow p-3 border-l-4 ${c.color}`}>
-            <p className="text-2xl font-bold">{loading ? "…" : c.value}</p>
+            <p className="text-2xl font-bold">{error ? "—" : loading ? "…" : c.value}</p>
             <p className="text-sm text-gray-500">{c.label}</p>
           </div>
         ))}
