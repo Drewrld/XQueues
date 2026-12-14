@@ -1,12 +1,19 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { getLetters } from "../services/letters";
 import StatusBadge from "../components/StatusBadge";
 
 const TABS = ["pending", "approved", "rejected", "all"];
+const TITLES = {
+  pending: "Pending Excuse Letters",
+  approved: "Approved Excuse Letters",
+  rejected: "Rejected Excuse Letters",
+  all: "All Excuse Letters",
+};
 
 export default function Letterlist() {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const status = params.get("status") ?? "pending"; // Pending is the default tab
   const [letters, setLetters] = useState([]);
   const [search, setSearch] = useState("");
@@ -27,17 +34,22 @@ export default function Letterlist() {
   );
 
   return (
-    <div className="p-4 max-w-3xl mx-auto">
-      <h1 className="text-2xl font-bold mb-3">Excuse Letters</h1>
+    <div className="p-4 max-w-3xl mx-auto letter-list-page">
+      <div className="letter-list-header">
+        <h1
+          className={status === "pending" ? "letter-list-title-pending" : ""}
+        >
+          {TITLES[status] || "Excuse Letters"}
+        </h1>
+      </div>
 
-      <div className="flex gap-2 overflow-x-auto mb-3">
+      <div className="letter-list-tabs">
         {TABS.map((t) => (
           <button
             key={t}
-            onClick={() => setParams({ status: t })}
-            className={`px-4 py-2 rounded-full text-sm capitalize whitespace-nowrap min-h-[44px] ${
-              status === t ? "bg-blue-600 text-white" : "bg-gray-100 text-gray-700"
-            }`}
+            onClick={() => setParams({ status: t }, { replace: true })}
+            className={`letter-list-tab${status === t ? " active" : ""}`}
+            aria-pressed={status === t}
           >
             {t}
           </button>
@@ -49,7 +61,7 @@ export default function Letterlist() {
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         placeholder="Search student, section or reason"
-        className="w-full border rounded-lg px-3 py-3 text-base mb-4"
+        className="letter-list-search"
       />
 
       {error && <p className="bg-red-50 text-red-700 rounded-lg p-3 mb-4">{error}</p>}
@@ -57,12 +69,18 @@ export default function Letterlist() {
       {loading ? (
         <p className="text-gray-500">Loading...</p>
       ) : shown.length === 0 ? (
-        <p className="text-gray-500">No letters found.</p>
+        <p className="letter-list-empty">
+          {status === "pending" ? "No pending letter requests yet." : "No letters found."}
+        </p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="letter-list-items">
           {shown.map((l) => (
             <li key={l.id}>
-              <Link to={`/letters/${l.id}`} className="block bg-white rounded-xl shadow p-3">
+              <Link
+                to={`/letters/${l.id}`}
+                state={{ returnTo: `${location.pathname}${location.search}` }}
+                className="letter-list-card"
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-medium">{l.student_name}</p>
