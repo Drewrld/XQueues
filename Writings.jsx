@@ -3,7 +3,6 @@ import { Link, useParams } from "react-router-dom";
 import { getLetter } from "../services/letters";
 import StatusBadge from "../components/StatusBadge";
 
-// Full view of one excuse letter (read-only).
 export default function Writings() {
   const { id } = useParams();
   const [letter, setLetter] = useState(null);
