@@ -100,7 +100,10 @@ function Notification() {
             <p>{item.message}</p>
 
             <small>
-              {new Date(item.timestamp).toLocaleString()}
+                {new Date(item.timestamp).toLocaleString("en-PH", {
+                dateStyle: "medium",
+                timeStyle: "short"
+              })}
             </small>
 
             {!item.read && (
