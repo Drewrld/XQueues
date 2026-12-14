@@ -1,0 +1,60 @@
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.brand-logo-word {
+  color: #f7f3ed;
+  font-family: "Bahnschrift", "Arial Narrow", "Segoe UI", sans-serif;
+  font-size: clamp(1.45rem, 2.4vw, 1.65rem);
+  font-weight: 800;
+  letter-spacing: -0.065em;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.4);
+}
+
+.brand-logo-accent {
+  color: var(--color-accent);
+  text-shadow: 0 0 18px rgba(242, 138, 36, 0.32);
+}
+
+.brand-logo-standalone {
+  position: fixed;
+  z-index: 1000;
+  top: 16px;
+  left: max(16px, calc((100vw - 1200px) / 2 + 24px));
+  padding: 4px 0;
+}
+
+.brand-logo-in-nav {
+  flex: 0 0 auto;
+}
+
+.app-nav-identity {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+}
+
+@media (max-width: 600px) {
+  .app-back-nav {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .brand-logo-standalone {
+    top: 10px;
+    left: 12px;
+  }
+
+  .app-nav-identity {
+    flex: 1 1 auto;
+    gap: 9px;
+  }
+
+  .app-nav-actions {
+    margin-left: auto;
+  }
+}
