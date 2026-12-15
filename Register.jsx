@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import "./Auth.css";
+import { registerUser } from "../services/api";
+import "../styles/Auth.css";
 
 function Register() {
   const navigate = useNavigate();
@@ -11,17 +12,18 @@ function Register() {
     studentId: "",
     password: "",
     confirmPassword: "",
-    role: "Student"
+    role: "student",
   });
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [e.target.name]: e.target.value,
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (formData.password !== formData.confirmPassword) {
@@ -34,39 +36,28 @@ function Register() {
       return;
     }
 
-    // Demo registration only
-    const users = JSON.parse(localStorage.getItem("users")) || [];
+    setLoading(true);
+    try {
+      const response = await registerUser({
+        full_name: formData.fullname,
+        email: formData.email,
+        student_id: formData.studentId,
+        password: formData.password,
+        role: formData.role,
+      });
 
-    const existingUser = users.find(
-      (user) => user.email === formData.email
-    );
-
-    if (existingUser) {
-      alert("Email is already registered!");
-      return;
+      alert(response.message);
+      navigate("/login");
+    } catch (err) {
+      alert(err.message || "Registration failed!");
+    } finally {
+      setLoading(false);
     }
-
-    const newUser = {
-      id: Date.now(),
-      fullname: formData.fullname,
-      email: formData.email,
-      studentId: formData.studentId,
-      password: formData.password,
-      role: formData.role
-    };
-
-    users.push(newUser);
-    localStorage.setItem("users", JSON.stringify(users));
-
-    alert("Registration successful!");
-    navigate("/login");
   };
 
   return (
     <div className="auth-container">
       <div className="auth-card">
-        <div className="auth-logo">QR</div>
-
         <h1>Create Account</h1>
         <p className="auth-subtitle">
           Register to access the Excuse Letter Verification System.
@@ -104,16 +95,17 @@ function Register() {
           />
 
           <label>Account Role</label>
-          <select
-            name="role"
-            value={formData.role}
-            onChange={handleChange}
-          >
-            <option value="Student">Student</option>
-            <option value="Parent">Parent</option>
-            <option value="Teacher">Teacher</option>
-            <option value="Guidance Staff">Guidance Staff</option>
+          <select name="role" value={formData.role} onChange={handleChange}>
+            <option value="student">Student</option>
+            <option value="teacher">Teacher / Instructor</option>
+            <option value="guidance">Guidance Staff</option>
+            <option value="admin">Admin</option>
           </select>
+          {formData.role !== "student" && (
+            <p className="auth-subtitle">
+              Staff accounts need admin approval before sign-in is enabled.
+            </p>
+          )}
 
           <label>Password</label>
           <input
@@ -135,8 +127,8 @@ function Register() {
             required
           />
 
-          <button type="submit" className="auth-button">
-            Create Account
+          <button type="submit" className="auth-button" disabled={loading}>
+            {loading ? "Creating Account..." : "Create Account"}
           </button>
         </form>
 
