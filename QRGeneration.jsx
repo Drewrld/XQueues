@@ -1,105 +1,73 @@
-
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { addNotification } from "./Notification";
+import { getLetter } from "../services/letters";
+import "../styles/QRGeneration.css";
 
-function QRGeneration() {
-  const [letters, setLetters] = useState([]);
-
-  const loadLetters = () => {
-    const saved = JSON.parse(
-      localStorage.getItem("excuseLetters") || "[]"
-    );
-
-    setLetters(saved);
-  };
+export default function QRGeneration() {
+  const { id } = useParams();
+  const [letter, setLetter] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    loadLetters();
-  }, []);
+    let active = true;
+    getLetter(id)
+      .then((result) => {
+        if (active) setLetter(result);
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message || "Could not load the excuse letter.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-  const generateQR = (id) => {
-    const token = crypto.randomUUID();
-
-    const updatedLetters = letters.map((letter) =>
-      letter.id === id
-        ? {
-            ...letter,
-            qrToken: token,
-            qrGeneratedAt: new Date().toISOString()
-          }
-        : letter
-    );
-
-    localStorage.setItem(
-      "excuseLetters",
-      JSON.stringify(updatedLetters)
-    );
-
-    setLetters(updatedLetters);
-
-    addNotification(
-      "Your QR verification code has been generated!"
-    );
-  };
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
   return (
-    <div className="qr-generation-container">
-      <h2>QR Code Generation</h2>
+    <main className="qr-generation-page">
+      <section className="qr-generation-card">
+        <p className="qr-generation-eyebrow">Teacher handoff</p>
+        <h1>Teacher receipt QR</h1>
 
-      {letters.filter(
-        (letter) => letter.status === "Approved"
-      ).length === 0 ? (
-        <p>No approved excuse letters available.</p>
-      ) : (
-        letters
-          .filter(
-            (letter) => letter.status === "Approved"
-          )
-          .map((letter) => (
-            <div
-              key={letter.id}
-              style={{
-                border: "1px solid #ddd",
-                padding: "15px",
-                marginBottom: "15px",
-                borderRadius: "8px"
-              }}
-            >
-              <h3>{letter.studentName}</h3>
-
-              <p>Student ID: {letter.studentId}</p>
-              <p>Status: {letter.status}</p>
-
-              {letter.qrToken ? (
-                <>
-                  <QRCodeSVG
-                    value={letter.qrToken}
-                    size={200}
-                  />
-
-                  <p>QR Code Generated Successfully!</p>
-
-                  <button
-                    onClick={() =>
-                      window.print()
-                    }
-                  >
-                    Print QR Code
-                  </button>
-                </>
-              ) : (
-                <button
-                  onClick={() => generateQR(letter.id)}
-                >
-                  Generate QR Code
-                </button>
-              )}
+        {loading ? (
+          <p>Loading letter...</p>
+        ) : error ? (
+          <p className="qr-generation-error" role="alert">{error}</p>
+        ) : !letter ? (
+          <p>Letter not found.</p>
+        ) : letter.status !== "approved" ? (
+          <p>This QR code becomes available after guidance approves the letter.</p>
+        ) : !letter.teacher_qr_token ? (
+          <p className="qr-generation-error" role="alert">
+            A teacher receipt QR has not been generated for this letter.
+          </p>
+        ) : (
+          <>
+            <p>
+              Show this code to <strong>{letter.assigned_teacher_name || "the assigned instructor"}</strong>.
+              They must sign in to their teacher account and scan it to confirm receipt.
+            </p>
+            <div className="qr-generation-code">
+              <QRCodeSVG value={letter.teacher_qr_token} size={220} />
             </div>
-          ))
-      )}
-    </div>
+            <p className="qr-generation-student">
+              {letter.student_name} · {letter.student_number}
+            </p>
+            <button type="button" onClick={() => window.print()}>
+              Print receipt QR
+            </button>
+          </>
+        )}
+
+        <Link to={`/letters/${id}`} className="qr-generation-back">
+          Back to letter
+        </Link>
+      </section>
+    </main>
   );
 }
-
-export default QRGeneration;
