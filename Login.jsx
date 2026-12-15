@@ -1,60 +1,65 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import "./Auth.css";
+import { loginUser } from "../services/api";
+import "../styles/Auth.css";
 
 function Login() {
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
     email: "",
-    password: ""
+    password: "",
   });
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value
+      [e.target.name]: e.target.value,
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setLoading(true);
 
-    // Demo login using localStorage
-    const users = JSON.parse(localStorage.getItem("users")) || [];
+    try {
+      const res = await loginUser({
+        email: formData.email,
+        password: formData.password,
+      });
 
-    const user = users.find(
-      (u) =>
-        u.email === formData.email &&
-        u.password === formData.password
-    );
+      const user = res.data;
 
-    if (!user) {
-      alert("Invalid email or password!");
-      return;
-    }
+      // Save under both keys so your pages and teammates' pages both work
+      if (res.access_token) {
+        sessionStorage.setItem("accessToken", res.access_token);
+      }
+      localStorage.setItem("user", JSON.stringify(user));
+      localStorage.setItem("currentUser", JSON.stringify(user));
 
-    localStorage.setItem("currentUser", JSON.stringify(user));
+      alert("Login successful!");
 
-    alert("Login successful!");
-
-    // Redirect according to user role
-    if (user.role === "Student") {
-      navigate("/student-dashboard");
-    } else if (user.role === "Parent") {
-      navigate("/parent-dashboard");
-    } else if (user.role === "Teacher") {
-      navigate("/teacher-dashboard");
-    } else if (user.role === "Guidance Staff") {
-      navigate("/guidance-dashboard");
+      // Redirect according to database role
+      if (user.role === "admin") {
+        navigate("/admin/dashboard");
+      } else if (user.role === "guidance") {
+        navigate("/guidance");
+      } else if (user.role === "teacher") {
+        navigate("/teacher");
+      } else {
+        navigate("/home");
+      }
+    } catch (err) {
+      alert(err.message || "Invalid email or password!");
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <div className="auth-container">
       <div className="auth-card">
-        <div className="auth-logo">QR</div>
-
         <h1>Welcome Back!</h1>
         <p className="auth-subtitle">
           Login to manage and verify excuse letters.
@@ -81,8 +86,8 @@ function Login() {
             required
           />
 
-          <button type="submit" className="auth-button">
-            Login
+          <button type="submit" className="auth-button" disabled={loading}>
+            {loading ? "Logging in..." : "Login"}
           </button>
         </form>
 
