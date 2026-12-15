@@ -1,36 +1,42 @@
 import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import AppNavigation from "./components/AppNavigation";
 
-import Home from "./home";
-import Login from "./Login";
-import Register from "./Register";
-import Logout from "./Logout";
-import Profile from "./Profile";
-import Excuseform from "./Excuseform";
-import LetterGenerator from "./LetterGenerator";
-import Letterlist from "./Letterlist";
-import Letterpreview from "./Letterpreview";
-import Status from "./Status";
-import Writings from "./Writings";
-import AdminDashboard from "./AdminDashboard";
-import Approval from "./Approval";
-import ScanLogs from "./ScanLogs";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import Logout from "./pages/Logout";
+import Notification from "./pages/Notification";
+import StudentSubmission from "./pages/StudentSubmission";
+import GuidanceApproval from "./pages/GuidanceApproval";
+import QRGeneration from "./pages/QRGeneration";
+import QRVerification from "./pages/QRVerification";
+import ParentVerification from "./pages/ParentVerification";
+import TeacherDashboard from "./pages/TeacherDashboard";
 
-function ProtectedRoute({ children, allowedRole }) {
-  const token = localStorage.getItem("token");
+import Home from "./pages/Home";
+import Letterlist from "./pages/Letterlist";
+import Status from "./pages/Status";
+
+import ExcuseForm from "./pages/ExcuseForm";
+import LetterGenerator from "./pages/LetterGenerator";
+import LetterPreview from "./pages/LetterPreview";
+
+import AdminDashboard from "./pages/AdminDashboard";
+import Approval from "./pages/Approval";
+
+function ProtectedRoute({ children, allowedRoles }) {
   const user = JSON.parse(localStorage.getItem("user") || "null");
 
-  if (!token || !user) {
+  if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  if (allowedRole && user.role !== allowedRole) {
-    return (
-      <Navigate
-        to={user.role === "admin" ? "/admin/dashboard" : "/status"}
-        replace
-      />
-    );
+  if (user.role === "guard") {
+    return <Navigate to="/logout" replace />;
+  }
+
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    return <Navigate to="/home" replace />;
   }
 
   return children;
@@ -39,33 +45,74 @@ function ProtectedRoute({ children, allowedRole }) {
 export default function App() {
   return (
     <BrowserRouter>
+      <AppNavigation />
       <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/home" element={<Home />} />
+        <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/logout" element={<Logout />} />
+        <Route path="/parent-verify/:token" element={<ParentVerification />} />
 
         <Route
-          path="/profile"
+          path="/home"
           element={
-            <ProtectedRoute>
-              <Profile />
+            <ProtectedRoute allowedRoles={["student", "admin", "guidance"]}>
+              <Home />
             </ProtectedRoute>
           }
         />
         <Route
           path="/excuse-form"
           element={
-            <ProtectedRoute allowedRole="student">
-              <Excuseform />
+            <ProtectedRoute allowedRoles={["student"]}>
+              <ExcuseForm />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/my-excuses"
+          element={
+            <ProtectedRoute allowedRoles={["student"]}>
+              <Letterlist />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/letters"
+          element={
+            <ProtectedRoute allowedRoles={["student", "admin", "guidance"]}>
+              <Letterlist />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/letters/:id"
+          element={
+            <ProtectedRoute allowedRoles={["student", "admin", "guidance"]}>
+              <Status />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/status"
+          element={
+            <ProtectedRoute allowedRoles={["student"]}>
+              <Status />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/status/:id"
+          element={
+            <ProtectedRoute allowedRoles={["student", "admin", "guidance"]}>
+              <Status />
             </ProtectedRoute>
           }
         />
         <Route
           path="/letter-generator"
           element={
-            <ProtectedRoute allowedRole="student">
+            <ProtectedRoute allowedRoles={["student", "admin", "guidance"]}>
               <LetterGenerator />
             </ProtectedRoute>
           }
@@ -73,76 +120,95 @@ export default function App() {
         <Route
           path="/letter-generator/:id"
           element={
-            <ProtectedRoute allowedRole="student">
+            <ProtectedRoute allowedRoles={["student", "admin", "guidance"]}>
               <LetterGenerator />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/letter-list"
-          element={
-            <ProtectedRoute allowedRole="student">
-              <Letterlist />
             </ProtectedRoute>
           }
         />
         <Route
           path="/letter-preview"
           element={
-            <ProtectedRoute allowedRole="student">
-              <Letterpreview />
+            <ProtectedRoute allowedRoles={["student", "admin", "guidance"]}>
+              <LetterPreview />
             </ProtectedRoute>
           }
         />
         <Route
           path="/letter-preview/:id"
           element={
-            <ProtectedRoute allowedRole="student">
-              <Letterpreview />
+            <ProtectedRoute allowedRoles={["student", "admin", "guidance"]}>
+              <LetterPreview />
             </ProtectedRoute>
           }
         />
         <Route
-          path="/status"
+          path="/qr-generate/:id"
           element={
-            <ProtectedRoute allowedRole="student">
-              <Status />
+            <ProtectedRoute allowedRoles={["student", "admin"]}>
+              <QRGeneration />
             </ProtectedRoute>
           }
         />
         <Route
-          path="/writings"
+          path="/notifications"
           element={
-            <ProtectedRoute allowedRole="student">
-              <Writings />
+            <ProtectedRoute allowedRoles={["student", "admin", "guidance", "teacher"]}>
+              <Notification />
             </ProtectedRoute>
           }
         />
+
+        <Route
+          path="/student-submission"
+          element={
+            <ProtectedRoute allowedRoles={["student", "admin", "guidance"]}>
+              <StudentSubmission />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/guidance"
+          element={
+            <ProtectedRoute allowedRoles={["guidance", "admin"]}>
+              <GuidanceApproval />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/teacher"
+          element={
+            <ProtectedRoute allowedRoles={["teacher"]}>
+              <TeacherDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/qr-verify"
+          element={
+            <ProtectedRoute allowedRoles={["teacher"]}>
+              <QRVerification />
+            </ProtectedRoute>
+          }
+        />
+
         <Route
           path="/admin/dashboard"
           element={
-            <ProtectedRoute allowedRole="admin">
+            <ProtectedRoute allowedRoles={["admin"]}>
               <AdminDashboard />
             </ProtectedRoute>
           }
         />
         <Route
-          path="/admin/approvals"
+          path="/admin/approval"
           element={
-            <ProtectedRoute allowedRole="admin">
+            <ProtectedRoute allowedRoles={["admin"]}>
               <Approval />
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/admin/scan-logs"
-          element={
-            <ProtectedRoute allowedRole="admin">
-              <ScanLogs />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="*" element={<Navigate to="/" replace />} />
+
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>
   );
