@@ -1,112 +1,182 @@
-export const API_BASE_URL = "http://localhost/excuse-api";
+const defaultApiBaseUrl =
+  typeof window === "undefined"
+    ? "http://localhost:5001"
+    : `${window.location.protocol}//${window.location.hostname}:5001`;
 
-const getToken = () => localStorage.getItem("token");
+export const API_BASE_URL = (
+  process.env.REACT_APP_API_BASE_URL || defaultApiBaseUrl
+).replace(/\/$/, "");
+
+async function fetchApi(endpoint, options) {
+  try {
+    return await fetch(`${API_BASE_URL}${endpoint}`, options);
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error(
+        `Could not connect to the XQueues API at ${API_BASE_URL}. Check that the backend is running and REACT_APP_API_BASE_URL is correct.`
+      );
+    }
+    throw error;
+  }
+}
+
+async function parseJsonResponse(response, endpoint) {
+  const responseText = await response.text();
+  try {
+    return JSON.parse(responseText);
+  } catch {
+    const isHtml = /^\s*(?:<!doctype html|<html)/i.test(responseText);
+    throw new Error(
+      isHtml
+        ? `The API endpoint ${endpoint} returned an HTML page instead of JSON (HTTP ${response.status}). Restart the backend and verify REACT_APP_API_BASE_URL.`
+        : `The API endpoint ${endpoint} returned invalid JSON (HTTP ${response.status}).`
+    );
+  }
+}
 
 async function request(endpoint, options = {}) {
-  const token = getToken();
   const isFormData = options.body instanceof FormData;
-
+  const accessToken =
+    typeof sessionStorage === "undefined" ? null : sessionStorage.getItem("accessToken");
   const headers = {
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...(!isFormData ? { "Content-Type": "application/json" } : {}),
-    ...options.headers,
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
+    ...(options.headers || {}),
+    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
   };
 
-  const response = await fetch(`${API_BASE_URL}/${endpoint}`, {
+  const response = await fetchApi(endpoint, {
     ...options,
     headers,
   });
 
-  const data = await response.json();
-  if (!response.ok) {
+  const data = await parseJsonResponse(response, endpoint);
+  if (!response.ok || !data.success) {
     throw new Error(data.message || "Request failed");
   }
   return data;
 }
 
-export const api = {
-  register: (payload) =>
-    request("auth.php?action=register", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    }),
+async function requestImage(endpoint) {
+  const accessToken =
+    typeof sessionStorage === "undefined" ? null : sessionStorage.getItem("accessToken");
+  const response = await fetchApi(endpoint, {
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+  });
+  if (!response.ok) {
+    const data = await parseJsonResponse(response, endpoint);
+    throw new Error(data.message || "Could not load the evidence image.");
+  }
+  return response.blob();
+}
 
-  login: async (email, password) => {
-    const res = await request("auth.php?action=login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
-    if (res.data?.token) {
-      localStorage.setItem("token", res.data.token);
-      localStorage.setItem("user", JSON.stringify(res.data.user));
-    }
-    return res;
-  },
+export const loginUser = (credentials) =>
+  request("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify(credentials),
+  });
 
-  logout: async () => {
-    try {
-      await request("auth.php?action=logout", { method: "POST" });
-    } finally {
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
-    }
-  },
+export const registerUser = (userData) =>
+  request("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify(userData),
+  });
 
-  getProfile: () => request("auth.php?action=profile"),
-  updateProfile: (payload) =>
-    request("auth.php?action=profile", {
-      method: "PUT",
-      body: JSON.stringify(payload),
-    }),
+export const logoutUser = () =>
+  request("/api/auth/logout", { method: "POST" });
 
-  getStudentDashboard: () => request("student.php?action=dashboard"),
+export const getAllUsers = () => request("/api/users");
 
-  submitExcuse: (formDataOrJson) =>
-    request("student.php?action=submit_excuse", {
-      method: "POST",
-      body:
-        formDataOrJson instanceof FormData
-          ? formDataOrJson
-          : JSON.stringify(formDataOrJson),
-    }),
+export const getTeachers = () => request("/api/teachers");
 
-  getMyExcuses: (status = "all") =>
-    request(`student.php?action=my_excuses&status=${status}`),
+export const updateUserAccount = ({ id, ...payload }) =>
+  request(`/api/users/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
 
-  getExcuseDetails: (id) =>
-    request(`student.php?action=excuse_details&id=${id}`),
+export const deleteUserAccount = (id) =>
+  request(`/api/users/${id}`, { method: "DELETE" });
 
-  getActivityLog: () => request("student.php?action=activity_log"),
+export const submitExcuseLetter = (formDataOrJson) =>
+  request("/api/student/excuses", {
+    method: "POST",
+    body:
+      formDataOrJson instanceof FormData
+        ? formDataOrJson
+        : JSON.stringify(formDataOrJson),
+  });
 
-  getAdminDashboard: () => request("admin.php?action=dashboard"),
+export const getTeacherExcuses = (teacherId) =>
+  request(`/api/teacher/excuses?teacher_id=${encodeURIComponent(teacherId)}`);
 
-  getAllExcuses: (status = "all") =>
-    request(`admin.php?action=excuses&status=${status}`),
+export const getMyExcuses = (userId, status = "all") =>
+  request(`/api/student/excuses?user_id=${userId}&status=${status}`);
 
-  reviewExcuse: (excuse_id, status, admin_remarks = "") =>
-    request("admin.php?action=review_excuse", {
-      method: "POST",
-      body: JSON.stringify({ excuse_id, status, admin_remarks }),
-    }),
+export const getStudentDashboard = (userId) =>
+  request(`/api/student/dashboard?user_id=${userId}`);
 
-  getUsers: () => request("admin.php?action=users"),
+export const getExcuseDetail = (excuseId) =>
+  request(`/api/student/excuses/${excuseId}`);
 
-  updateUser: (payload) =>
-    request("admin.php?action=update_user", {
-      method: "PUT",
-      body: JSON.stringify(payload),
-    }),
+export const getStudentSubmissions = (status = "all", search = "") =>
+  request(
+    `/api/student/submissions?status=${status}&search=${encodeURIComponent(search)}`
+  );
 
-  deleteUser: (id) =>
-    request(`admin.php?action=delete_user&id=${id}`, {
-      method: "DELETE",
-    }),
+export const cancelPendingExcuse = (id, userId) =>
+  request(`/api/student/excuses/${id}?user_id=${userId}`, {
+    method: "DELETE",
+  });
 
-  verifyQRCode: (qr_token, notes = "QR Verification Scan") =>
-    request("scan.php?action=verify", {
-      method: "POST",
-      body: JSON.stringify({ qr_token, notes }),
-    }),
+export const getAdminDashboard = () => request("/api/approval/dashboard");
 
-  getScanLogs: () => request("scan.php?action=logs"),
-};
+export const getPendingStaffRegistrations = () =>
+  request("/api/admin/staff-registrations");
+
+export const reviewStaffRegistration = ({ id, decision }) =>
+  request(`/api/admin/staff-registrations/${id}/review`, {
+    method: "POST",
+    body: JSON.stringify({ decision }),
+  });
+
+export const getAllExcuses = (status = "all") =>
+  request(`/api/approval/excuses?status=${status}`);
+
+export const updateExcuseStatus = ({ excuse_id, status, reviewed_by, remarks }) =>
+  request("/api/approval/status", {
+    method: "POST",
+    body: JSON.stringify({ excuse_id, status, reviewed_by, remarks }),
+  });
+
+export const getParentVerification = (token) =>
+  request(`/api/public/parent-verification/${encodeURIComponent(token)}`);
+
+export const confirmParentVerification = (token, formData) =>
+  request(`/api/public/parent-verification/${encodeURIComponent(token)}/confirm`, {
+    method: "POST",
+    body: formData,
+  });
+
+export const getParentEvidenceImage = (excuseId, kind) =>
+  requestImage(`/api/approval/excuses/${excuseId}/parent-evidence/${kind}`);
+
+export const reviewParentEvidence = ({ excuse_id, decision }) =>
+  request(`/api/approval/excuses/${excuse_id}/parent-evidence/review`, {
+    method: "POST",
+    body: JSON.stringify({ decision }),
+  });
+
+export const confirmTeacherReceipt = ({ qr_token, teacher_id }) =>
+  request("/api/teacher/receive", {
+    method: "POST",
+    body: JSON.stringify({ qr_token, teacher_id }),
+  });
+
+export const getNotifications = (userId) =>
+  request(`/api/notifications?user_id=${userId}`);
+
+export const markNotificationsRead = ({ id, user_id }) =>
+  request("/api/notifications/mark-read", {
+    method: "POST",
+    body: JSON.stringify({ id, user_id }),
+  });
