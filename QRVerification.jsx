@@ -1,91 +1,53 @@
-
-import React, { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Html5QrcodeScanner } from "html5-qrcode";
-import { addNotification } from "./Notification";
+import { confirmTeacherReceipt } from "../services/api";
+import "../styles/QRVerification.css";
 
-function QRVerification() {
+export default function QRVerification() {
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
   const [token, setToken] = useState("");
   const [result, setResult] = useState(null);
+  const [verifying, setVerifying] = useState(false);
   const scannerRef = useRef(null);
 
-  const verifyQR = (qrToken) => {
-    const letters = JSON.parse(
-      localStorage.getItem("excuseLetters") || "[]"
-    );
+  const verifyToken = useCallback(async (qrToken) => {
+    if (!qrToken.trim()) return;
 
-    const letter = letters.find(
-      (item) => item.qrToken === qrToken
-    );
-
-    if (!letter) {
+    setVerifying(true);
+    setResult(null);
+    try {
+      const response = await confirmTeacherReceipt({
+        qr_token: qrToken.trim(),
+        teacher_id: user.id,
+      });
+      setResult({
+        valid: true,
+        message: response.message,
+        letter: response.data,
+      });
+    } catch (verificationError) {
       setResult({
         valid: false,
-        message: "INVALID QR CODE! Record not found."
+        message: verificationError.message || "QR verification failed.",
       });
-      return;
+    } finally {
+      setVerifying(false);
     }
-
-    if (letter.status !== "Approved") {
-      setResult({
-        valid: false,
-        message: "INVALID! Excuse letter is not approved."
-      });
-      return;
-    }
-
-    if (letter.verifiedAt) {
-      setResult({
-        valid: false,
-        message: "This QR code has already been verified."
-      });
-      return;
-    }
-
-    const updatedLetters = letters.map((item) =>
-      item.id === letter.id
-        ? {
-            ...item,
-            verifiedAt: new Date().toISOString()
-          }
-        : item
-    );
-
-    localStorage.setItem(
-      "excuseLetters",
-      JSON.stringify(updatedLetters)
-    );
-
-    setResult({
-      valid: true,
-      message: "VALID QR CODE! Excuse letter verified.",
-      studentName: letter.studentName,
-      studentId: letter.studentId,
-      course: letter.course,
-      dateOfAbsence: letter.dateOfAbsence,
-      reason: letter.reason
-    });
-
-    addNotification(
-      "Your excuse letter QR code has been successfully verified!"
-    );
-  };
+  }, [user.id]);
 
   useEffect(() => {
     const scanner = new Html5QrcodeScanner(
       "qr-reader",
-      {
-        fps: 10,
-        qrbox: { width: 250, height: 250 }
-      },
+      { fps: 10, qrbox: { width: 250, height: 250 } },
       false
     );
-
     scannerRef.current = scanner;
 
     scanner.render(
       (decodedText) => {
-        scanner.clear();
-        verifyQR(decodedText);
+        scanner.clear().catch(() => {});
+        setToken(decodedText);
+        verifyToken(decodedText);
       },
       () => {}
     );
@@ -95,71 +57,59 @@ function QRVerification() {
         scannerRef.current.clear().catch(() => {});
       }
     };
-  }, []);
+  }, [verifyToken]);
 
-  const handleManualVerification = (e) => {
-    e.preventDefault();
-    setResult(null);
-    verifyQR(token.trim());
+  const handleManualVerification = (event) => {
+    event.preventDefault();
+    verifyToken(token);
   };
 
   return (
-    <div className="verification-container">
-      <h2>QR Code Verification</h2>
+    <main className="qr-verification-page">
+      <section className="qr-verification-card">
+        <p className="qr-verification-eyebrow">Teacher portal</p>
+        <h1>Confirm teacher receipt</h1>
+        <p className="qr-verification-description">
+          Sign in with the designated teacher account and scan the receipt QR shown by the student.
+        </p>
 
-      <p>Scan the student's QR code to verify the excuse letter.</p>
+        <div id="qr-reader" className="qr-reader" />
 
-      <div id="qr-reader"></div>
+        <form className="qr-manual-form" onSubmit={handleManualVerification}>
+          <label htmlFor="qr-token">Or enter the receipt QR token</label>
+          <div>
+            <input
+              id="qr-token"
+              type="text"
+              placeholder="Enter QR verification token"
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+              required
+            />
+            <button type="submit" disabled={verifying}>
+              {verifying ? "Verifying..." : "Verify QR"}
+            </button>
+          </div>
+        </form>
 
-      <h3>Manual QR Verification</h3>
-
-      <form onSubmit={handleManualVerification}>
-        <input
-          type="text"
-          placeholder="Enter QR verification token"
-          value={token}
-          onChange={(e) => setToken(e.target.value)}
-          required
-        />
-
-        <button type="submit">
-          Verify QR Code
-        </button>
-      </form>
-
-      {result && (
-        <div
-          style={{
-            marginTop: "20px",
-            padding: "15px",
-            border: "1px solid",
-            borderColor: result.valid ? "green" : "red",
-            borderRadius: "8px"
-          }}
-        >
-          <h3
-            style={{
-              color: result.valid ? "green" : "red"
-            }}
+        {result && (
+          <section
+            className={`qr-verification-result ${result.valid ? "is-valid" : "is-invalid"}`}
+            role={result.valid ? "status" : "alert"}
           >
-            {result.valid ? "VALID" : "INVALID"}
-          </h3>
-
-          <p>{result.message}</p>
-
-          {result.valid && (
-            <>
-              <p>Student: {result.studentName}</p>
-              <p>Student ID: {result.studentId}</p>
-              <p>Course: {result.course}</p>
-              <p>Date of Absence: {result.dateOfAbsence}</p>
-              <p>Reason: {result.reason}</p>
-            </>
-          )}
-        </div>
-      )}
-    </div>
+            <h2>{result.valid ? "Confirmed" : "Could not verify"}</h2>
+            <p>{result.message}</p>
+            {result.letter && (
+              <dl>
+                <div><dt>Student</dt><dd>{result.letter.student_name}</dd></div>
+                <div><dt>Student ID</dt><dd>{result.letter.student_number}</dd></div>
+                <div><dt>Course / section</dt><dd>{result.letter.course_section}</dd></div>
+                <div><dt>Absence</dt><dd>{result.letter.absence_start_date} – {result.letter.absence_end_date}</dd></div>
+              </dl>
+            )}
+          </section>
+        )}
+      </section>
+    </main>
   );
 }
-
-export default QRVerification;
